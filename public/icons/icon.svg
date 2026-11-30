@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- Same wobble as the popup's SquigglyText, on the sound waves only. -->
+  <defs>
+    <filter id="squiggly" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="3" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="5" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </defs>
+
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="#1f1e1e" stroke="#3b3b3b" stroke-width="4"/>
+
+  <path d="M26 52 H42 L64 34 V94 L42 76 H26 Z" fill="#dddddd" stroke="#dddddd" stroke-width="8" stroke-linejoin="round"/>
+
+  <g fill="none" stroke-linecap="round" stroke-width="9" filter="url(#squiggly)">
+    <path d="M78 50 A20 20 0 0 1 78 78" stroke="#dddddd"/>
+    <path d="M88 38 A34 34 0 0 1 88 90" stroke="#dddddd"/>
+  </g>
+</svg>

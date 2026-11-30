@@ -5,8 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite build --watch --mode development",
+    "dev:chromium": "vite build --watch --mode chromium",
     "firefox": "web-ext run --source-dir dist",
-    "build": "vite build"
+    "build": "vite build",
+    "build:chromium": "vite build --mode chromium"
   },
   "devDependencies": {
     "@crxjs/vite-plugin": "^3.0.0",
