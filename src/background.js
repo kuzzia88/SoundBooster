@@ -11,7 +11,15 @@ chrome.runtime.onStartup.addListener(async () => {
 chrome.runtime.onInstalled.addListener(() => dropTabValues())
 chrome.tabs.onRemoved.addListener((tabId) => dropTabValues(tabId))
 
-async function allowCors(host) {
+// One at a time: two frames asking at once would both pick the same rule id and one would fail.
+let corsQueue = Promise.resolve()
+function allowCors(host) {
+  const run = corsQueue.then(() => addCorsRule(host))
+  corsQueue = run.catch(() => {})
+  return run
+}
+
+async function addCorsRule(host) {
   const rules = await chrome.declarativeNetRequest.getSessionRules()
   if (rules.some((r) => r.condition.requestDomains?.includes(host))) return
   await chrome.declarativeNetRequest.updateSessionRules({ addRules: [{

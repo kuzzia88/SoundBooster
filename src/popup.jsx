@@ -31,6 +31,7 @@ function Popup() {
   const [host, setHost] = useState(null);
   const [remember, setRemember] = useState(false);
   const [lists, setLists] = useState({ white: "", black: "" });
+  const [active, setActive] = useState(true);
   const key = keyFor(mode, tabId, host, lists.white);
   const blocked = !!entryFor(lists.black, host);
 
@@ -44,6 +45,7 @@ function Popup() {
       setTabId(id);
       setHost(h);
       setLists({ white: s.white ?? "", black: s.black ?? "" });
+      setActive(s.active !== false);
       const r = readMode(s, m, id, h);
       setValue(r.value);
       setRemember(r.remember);
@@ -56,6 +58,12 @@ function Popup() {
     setValue(v);
     if (key) chrome.storage.local.set({ [key]: v });
     if (remember && mode === "current" && host) chrome.storage.local.set({ ["remember:" + host]: v });
+  };
+
+  const handleActive = (e) => {
+    const on = e.currentTarget.checked;
+    setActive(on);
+    chrome.storage.local.set({ active: on });
   };
 
   const handleRemember = (e) => {
@@ -130,24 +138,22 @@ function Popup() {
           {host && !key && !blocked && <p className='warning'>Add this site to White list to change its volume</p>}
         </div>
       )}
-      <input type="range" min={-64} max={64} value={value} disabled={!key || blocked} onInput={handleSlider} className='slider'/> 
+      <input type="range" min={-64} max={64} value={value} disabled={!key || blocked || !active} onInput={handleSlider} className='slider'/> 
       {blocked && <p className='warning'>This site is in Black list</p>}
       <span className='counter'>{value > 0 ? `+${value}` : value} dB</span>
       <div className='slider-options'>
         {mode != 'site' && (
-          <>
-            <label className="checkbox">
-              <input type="checkbox" id="remember" checked={remember} disabled={!rememberKey(mode, host)} onChange={handleRemember} />
-              <span className="checkmark"></span>
-              Remember
-            </label>
-            <label className="checkbox">
-              <input type="checkbox" id="active" />
-              <span className="checkmark"></span>
-              Active
-            </label>
-          </>
+          <label className="checkbox">
+            <input type="checkbox" id="remember" checked={remember} disabled={!rememberKey(mode, host)} onChange={handleRemember} />
+            <span className="checkmark"></span>
+            Remember
+          </label>
         )}
+        <label className="checkbox">
+          <input type="checkbox" id="active" checked={active} onChange={handleActive} />
+          <span className="checkmark"></span>
+          Active
+        </label>
       </div>
     </div>
     <SquigglyText href={'https://ckachatb.dev'} className='promo' scale={[3, 4]} stepDuration={150}>

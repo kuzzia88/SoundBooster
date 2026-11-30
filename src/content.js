@@ -11,7 +11,7 @@ const entry = (text) => parse(text).filter((d) => host === d || host.endsWith(".
 
 function targetDb(s) {
   const mode = s.mode ?? "all";
-  if (entry(s.black)) return 0;
+  if (s.active === false || entry(s.black)) return 0;
   if (mode === "all") return s["db:all"] ?? 0;
   if (mode === "current") return s["db:tab:" + tabId] ?? s["remember:" + host] ?? 0;
   const e = entry(s.white);
@@ -32,22 +32,39 @@ function reloadWithCors(media) {
     if (!ok) { media._sbCors = "failed"; return; }
     const time = media.currentTime, playing = !media.paused;
     const resume = () => { media.currentTime = time; if (playing) media.play().catch(() => {}); };
-    const loaded = () => {
-      media._sbCors = "ok";
-      resume();
-      apply(media);
-    };
-    media.addEventListener("loadedmetadata", loaded, { once: true });
-    media.addEventListener("error", () => {
+    const failed = () => {
       media.removeEventListener("loadedmetadata", loaded);
       media._sbCors = "failed";
       media.removeAttribute("crossorigin");
       media.src = src;
       media.addEventListener("loadedmetadata", resume, { once: true });
-    }, { once: true });
+    };
+    const loaded = () => {
+      // Else a later error (next track) would run `failed` and jump back to this old src.
+      media.removeEventListener("error", failed);
+      media._sbCors = "ok";
+      media.addEventListener("error", () => retryCors(media));
+      resume();
+      apply(media);
+    };
+    media.addEventListener("loadedmetadata", loaded, { once: true });
+    media.addEventListener("error", failed, { once: true });
     media.crossOrigin = "anonymous";
     media.src = src;
   }).catch(() => { media._sbCors = "failed"; });
+}
+
+// The element stays in CORS mode, so a next track from a host without the header fails: allow it, load again once.
+function retryCors(media) {
+  const src = media.src;
+  if (!src.startsWith("http") || media._sbRetried === src) return;
+  media._sbRetried = src;
+  chrome.runtime.sendMessage({ cors: new URL(src).hostname }).then((ok) => {
+    if (ok && media.src === src) {
+      media.src = src;
+      media.play().catch(() => {});
+    }
+  }).catch(() => {});
 }
 
 function apply(media) {
@@ -81,8 +98,12 @@ function apply(media) {
 
 const applyAll = () => document.querySelectorAll("audio, video").forEach(apply);
 
-async function refresh() {
-  db = targetDb(await chrome.storage.local.get(null));
+// Local copy of storage: slider drags send many changes to every frame, no storage read per step.
+let store = {};
+function refresh() {
+  const next = targetDb(store);
+  if (next === db) return;
+  db = next;
   applyAll();
 }
 
@@ -99,6 +120,14 @@ for (const type of ["pointerdown", "keydown"]) addEventListener(type, applyAll, 
   const tab = await chrome.runtime.sendMessage("tab").catch(() => null);
   tabId = tab?.id;
   host = tab?.host || host;
-  chrome.storage.onChanged.addListener((_, area) => area === "local" && refresh());
+  store = await chrome.storage.local.get(null);
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== "local") return;
+    for (const [k, c] of Object.entries(changes)) {
+      if ("newValue" in c) store[k] = c.newValue;
+      else delete store[k];
+    }
+    refresh();
+  });
   refresh();
 })();
